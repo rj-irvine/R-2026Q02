@@ -102,6 +102,17 @@ contact <- tbl(
     -updated_date,
     -status_code
   )
+contact_prescriptions <- tbl(
+  con,
+  I("ORD_IDMT.ORD_CEGEDIM_PUB.V_UK_CONTACT_PRESCRIPTIONS")
+) |>
+  rename_all(tolower) |>
+  select(
+    -job_id,
+    -created_date,
+    -updated_date,
+    -status_code
+  )
 
 # Create study codelist(s) ----
 ## Product codes ----

@@ -1,4 +1,4 @@
-source("00_global.R")
+source("01_patpop.R")
 
 # Continuous summary ----------------------------
 age_summary <- dx_patients %>%
@@ -26,7 +26,7 @@ age_summary_grob <- tableGrob(
   )
 )
 
-ggplot(dx_patients, aes(x = index_age)) +
+p1 <- ggplot(dx_patients, aes(x = index_age)) +
   geom_histogram(
     aes(y = after_stat(density)),
     bins = 30,
@@ -69,7 +69,7 @@ age_table_grob <- tableGrob(
   )
 )
 
-ggplot(dx_patients, aes(x = index_age_group)) +
+p2 <- ggplot(dx_patients, aes(x = index_age_group)) +
   geom_bar(
     fill = "steelblue",
     color = "black",
@@ -78,7 +78,7 @@ ggplot(dx_patients, aes(x = index_age_group)) +
   annotation_custom(
     grob = age_table_grob,
     xmin = 3.5,
-    xmax = 5.5, # adjust to right side
+    xmax = 5.5,
     ymin = Inf,
     ymax = 115000
   ) +
@@ -89,4 +89,6 @@ ggplot(dx_patients, aes(x = index_age_group)) +
   ) +
   coord_cartesian(clip = "off")
 
-# Output all to consistently-sized .png files
+# Output all to consistently-sized .png files ----
+ggsave("fig1_index_age_distribution.png", plot = p1, width = 8, height = 6, dpi = 300)
+ggsave("fig2_index_age_groups.png",        plot = p2, width = 8, height = 6, dpi = 300)

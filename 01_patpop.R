@@ -39,4 +39,23 @@ dx_patients <- contact |>
   left_join(codes_dx_label, by = join_by(x$code_group == y$icd10_code))
 
 # Get all relevant prescriptions for patient population ----
-
+rx_patients <- contact |>
+  select(person_id, contact_id, event_date = start_date) |>
+  inner_join(
+    contact_prescriptions |> select(contact_id, product_id),
+    by = "contact_id"
+  ) |>
+  filter(
+    person_id %in% local(dx_patients$person_id),
+    product_id %in% local(codes_rx$product_id)
+  ) |>
+  collect() |>
+  inner_join(
+    codes_rx |> select(product_id, medication, class, indication),
+    by = "product_id"
+  ) |>
+  inner_join(
+    dx_patients |> select(person_id, index_date = event_date, type),
+    by = "person_id"
+  ) |>
+  filter(event_date >= index_date)
