@@ -40,10 +40,10 @@ p1 <- ggplot(dx_patients, aes(x = index_age)) +
   ) +
   annotation_custom(
     grob = age_summary_grob,
-    xmin = 100,
-    xmax = 0.03,
-    ymin = Inf,
-    ymax = 0.03
+    xmin = 60,
+    xmax = Inf,
+    ymin = 0.01,
+    ymax = Inf
   ) +
   coord_cartesian(clip = "off") +
   labs(
