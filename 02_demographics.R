@@ -12,7 +12,7 @@
 #   output/figures/fig2b_age_group_bar.png
 # ============================================================
 
-# source("00_global.R")
+source("00_global.R")
 
 dx_patients <- readRDS("output/data/dx_patients.rds")
 

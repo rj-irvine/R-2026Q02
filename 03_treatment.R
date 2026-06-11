@@ -27,7 +27,7 @@
 #   output/figures/fig3_first_treatment.png
 # ============================================================
 
-#source("00_global.R")
+source("00_global.R")
 
 dx_patients <- readRDS("output/data/dx_patients.rds")
 

@@ -22,7 +22,7 @@
 #   output/data/tbl1.rds         – Table 1 funnel data frame
 # ============================================================
 
-#source("00_global.R")
+source("00_global.R")
 
 # ---- Step 1: Total observable population -----------------------------------
 # Single aggregation query; count distinct patients in V_UK_PERSON.

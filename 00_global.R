@@ -47,7 +47,7 @@ cohort_colors <- c(
 
 # ---- Step 3: Establish Snowflake connection --------------------------------
 
-if (!exists("con")) {
+if (!exists("con") || !dbIsValid(con)) {
   readRenviron(
     "/organon/projects/or_analytics/irvinery/snowflake_passkey.Renviron"
   )

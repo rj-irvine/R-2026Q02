@@ -29,7 +29,7 @@
 #   output/results.xlsx
 # ============================================================
 
-#source("00_global.R")
+source("00_global.R")
 
 # ---- Step 1: Load all table objects ----------------------------------------
 

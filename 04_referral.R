@@ -28,7 +28,7 @@
 #   output/data/tbl4.rds
 # ============================================================
 
-#source("00_global.R")
+source("00_global.R")
 
 dx_patients <- readRDS("output/data/dx_patients.rds")
 
