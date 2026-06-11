@@ -11,16 +11,20 @@
 # SHEET MAP:
 #   "Table 1 - Funnel"         Table 1 only (no figure)
 #   "Table 2 - Demographics"   Table 2 + Figure 2a + Figure 2b
-#   "Table 3 - Treatment"      Table 3 + Figure 3
-#   "Table 4 - Referral"       Table 4 only
-#   "Table 5 - Vtama Switch"   Table 5 + Figure 5 (Sankey)
+#   "Table 3a - Treatment"     Table 3a (all) + Figure 3a
+#   "Table 3b - Treatment Ped" Table 3b (pediatric) + Figure 3b
+#   "Table 4a - Referral"      Table 4a (all) + Figure 4a
+#   "Table 4b - Referral Ped"  Table 4b (pediatric) + Figure 4b
 #   "Appendix - Codelist"      All diagnostic + treatment codes with labels
 #
 # INPUT:
-#   output/data/tbl1.rds – tbl4.rds, tbl5.rds
+#   output/data/tbl1.rds, tbl2.rds, tbl3a.rds, tbl3b.rds, tbl4a.rds, tbl4b.rds
 #   output/figures/fig2a_age_density.png
 #   output/figures/fig2b_age_group_bar.png
-#   output/figures/fig3_first_treatment.png
+#   output/figures/fig3a_first_treatment.png
+#   output/figures/fig3b_first_treatment_ped.png
+#   output/figures/fig4a_referral.png
+#   output/figures/fig4b_referral_ped.png
 # OUTPUT:
 #   output/results.xlsx
 # ============================================================
@@ -31,10 +35,12 @@
 
 message("[06] Loading table objects ...")
 
-tbl1 <- readRDS("output/data/tbl1.rds")
-tbl2 <- readRDS("output/data/tbl2.rds")
-tbl3 <- readRDS("output/data/tbl3.rds")
-tbl4 <- readRDS("output/data/tbl4.rds")
+tbl1  <- readRDS("output/data/tbl1.rds")
+tbl2  <- readRDS("output/data/tbl2.rds")
+tbl3a <- readRDS("output/data/tbl3a.rds")
+tbl3b <- readRDS("output/data/tbl3b.rds")
+tbl4a <- readRDS("output/data/tbl4a.rds")
+tbl4b <- readRDS("output/data/tbl4b.rds")
 #tbl5 <- readRDS("output/data/tbl5.rds")
 
 # ---- Step 2: Define shared styles ------------------------------------------
@@ -305,22 +311,22 @@ freezePane(wb, "Table 2 - Demographics", firstRow = TRUE)
 
 
 # ============================================================
-# SHEET 3 – Table 3: First Treatment + Figure 3
+# SHEET 3 – Table 3a: First Treatment (All) + Figure 3a
 # ============================================================
 
-message("[06] Writing Sheet 3: Table 3 + figure ...")
+message("[06] Writing Sheet 3: Table 3a (all patients) + figure ...")
 
 addWorksheet(
   wb,
-  sheetName = "Table 3 - Treatment",
+  sheetName = "Table 3a - Treatment",
   tabColour = color_palette["success"]
 )
 
 next_row <- write_table_block(
   wb,
-  "Table 3 - Treatment",
-  df = tbl3,
-  title = "Table 3. First Dermatological Treatment on or After Index Diagnosis",
+  "Table 3a - Treatment",
+  df = tbl3a,
+  title = "Table 3a. First Dermatological Treatment on or After Index Diagnosis – All Patients",
   footnote = paste0(
     "Notes: Treatment scope defined by ATC codes in codelist.xlsx (rx sheet). ",
     "Column % = N / total cohort patients (including those with no treatment). ",
@@ -329,11 +335,10 @@ next_row <- write_table_block(
   start_row = 2
 )
 
-# Embed Figure 3 below the table
 insertImage(
   wb,
-  "Table 3 - Treatment",
-  file = "output/figures/fig3_first_treatment.png",
+  "Table 3a - Treatment",
+  file = "output/figures/fig3a_first_treatment.png",
   startRow = next_row + 1,
   startCol = 1,
   width = 9,
@@ -341,37 +346,130 @@ insertImage(
   units = "in"
 )
 
-freezePane(wb, "Table 3 - Treatment", firstRow = TRUE)
+freezePane(wb, "Table 3a - Treatment", firstRow = TRUE)
 
 
 # ============================================================
-# SHEET 4 – Table 4: Time to First Referral
+# SHEET 4 – Table 3b: First Treatment (Pediatric) + Figure 3b
 # ============================================================
 
-message("[06] Writing Sheet 4: Table 4 ...")
+message("[06] Writing Sheet 4: Table 3b (pediatric) + figure ...")
 
 addWorksheet(
   wb,
-  sheetName = "Table 4 - Referral",
+  sheetName = "Table 3b - Treatment Ped",
+  tabColour = color_palette["success"]
+)
+
+next_row <- write_table_block(
+  wb,
+  "Table 3b - Treatment Ped",
+  df = tbl3b,
+  title = "Table 3b. First Dermatological Treatment on or After Index Diagnosis – Pediatric (Index Age <18)",
+  footnote = paste0(
+    "Notes: Pediatric population defined as index age <18 years. ",
+    "Treatment scope defined by ATC codes in codelist.xlsx (rx sheet). ",
+    "Column % = N / total pediatric cohort patients (including those with no treatment). ",
+    "'No treatment recorded' includes patients with no qualifying prescription on or after index date."
+  ),
+  start_row = 2
+)
+
+insertImage(
+  wb,
+  "Table 3b - Treatment Ped",
+  file = "output/figures/fig3b_first_treatment_ped.png",
+  startRow = next_row + 1,
+  startCol = 1,
+  width = 9,
+  height = 6,
+  units = "in"
+)
+
+freezePane(wb, "Table 3b - Treatment Ped", firstRow = TRUE)
+
+
+# ============================================================
+# SHEET 5 – Table 4a: Time to First Referral (All) + Figure 4a
+# ============================================================
+
+message("[06] Writing Sheet 5: Table 4a (all patients) + figure ...")
+
+addWorksheet(
+  wb,
+  sheetName = "Table 4a - Referral",
   tabColour = color_palette["accent"]
 )
 
-write_table_block(
+next_row <- write_table_block(
   wb,
-  "Table 4 - Referral",
-  df = tbl4,
-  title = "Table 4. Time to First Referral (Days) by Cohort",
+  "Table 4a - Referral",
+  df = tbl4a,
+  title = "Table 4a. Time to First Referral (Days) by Cohort and First Treatment – All Patients",
   footnote = paste0(
-    "Notes: Referral date sourced from V_UK_UK_REFERRAL.start_date. ",
+    "Notes: Referral codes from possible_referral_codes.xlsx (dermatology referral codes). ",
     "Only referrals on or after index diagnosis date are included. ",
-    "Patients without a referral on record are excluded from continuous statistics ",
-    "but reflected in the referral rate denominator. ",
+    "Referral rate denominator = all patients in cohort. ",
+    "Continuous statistics exclude patients without a referral. ",
     "IQR = interquartile range."
   ),
   start_row = 2
 )
 
-freezePane(wb, "Table 4 - Referral", firstRow = TRUE)
+insertImage(
+  wb,
+  "Table 4a - Referral",
+  file = "output/figures/fig4a_referral.png",
+  startRow = next_row + 1,
+  startCol = 1,
+  width = 11,
+  height = 7,
+  units = "in"
+)
+
+freezePane(wb, "Table 4a - Referral", firstRow = TRUE)
+
+
+# ============================================================
+# SHEET 6 – Table 4b: Time to First Referral (Pediatric) + Figure 4b
+# ============================================================
+
+message("[06] Writing Sheet 6: Table 4b (pediatric) + figure ...")
+
+addWorksheet(
+  wb,
+  sheetName = "Table 4b - Referral Ped",
+  tabColour = color_palette["accent"]
+)
+
+next_row <- write_table_block(
+  wb,
+  "Table 4b - Referral Ped",
+  df = tbl4b,
+  title = "Table 4b. Time to First Referral (Days) by Cohort and First Treatment – Pediatric (Index Age <18)",
+  footnote = paste0(
+    "Notes: Pediatric population defined as index age <18 years. ",
+    "Referral codes from possible_referral_codes.xlsx (dermatology referral codes). ",
+    "Only referrals on or after index diagnosis date are included. ",
+    "Referral rate denominator = all pediatric patients in cohort. ",
+    "Continuous statistics exclude patients without a referral. ",
+    "IQR = interquartile range."
+  ),
+  start_row = 2
+)
+
+insertImage(
+  wb,
+  "Table 4b - Referral Ped",
+  file = "output/figures/fig4b_referral_ped.png",
+  startRow = next_row + 1,
+  startCol = 1,
+  width = 11,
+  height = 7,
+  units = "in"
+)
+
+freezePane(wb, "Table 4b - Referral Ped", firstRow = TRUE)
 
 
 # ============================================================
@@ -464,9 +562,9 @@ message(glue(
   "{nrow(codelist_rx)} treatment code(s)"
 ))
 
-# ---- Write Sheet 5 ---------------------------------------------------------
+# ---- Write Sheet 7 ---------------------------------------------------------
 
-message("[06] Writing Sheet 5: Appendix - Codelist ...")
+message("[06] Writing Sheet 7: Appendix - Codelist ...")
 
 addWorksheet(
   wb,
@@ -501,6 +599,7 @@ saveWorkbook(wb, "output/results.xlsx", overwrite = TRUE)
 message("[06] Complete. Publication-ready workbook saved: output/results.xlsx")
 message(
   "[06] Sheets: 'Table 1 - Funnel', 'Table 2 - Demographics', ",
-  "'Table 3 - Treatment', 'Table 4 - Referral', ",
+  "'Table 3a - Treatment', 'Table 3b - Treatment Ped', ",
+  "'Table 4a - Referral', 'Table 4b - Referral Ped', ",
   "'Appendix - Codelist'"
 )

@@ -168,17 +168,9 @@ codes_dx_lazy <- codelist |>
 
 ## 5d. Referral code reference ------------------------------------------------
 #  Source: possible_referral_codes.xlsx (manually reviewed dermatology codes).
-#  codes_referral: local tibble for labelling and code injection.
-#  referral_codes_lazy: lazy Snowflake tbl for server-side joins in 04_referral.R.
+#  Injected as a character vector into 04_referral.R via %in%.
 codes_referral <- read_excel("possible_referral_codes.xlsx") |>
   clean_names()
-
-referral_codes_lazy <- codelist |>
-  filter(
-    list_code == "diagnostic_code",
-    code %in% !!codes_referral$code
-  ) |>
-  select(list_code, code, label)
 
 
 # ---- Step 6: Helper – lazy study population query --------------------------
@@ -195,15 +187,16 @@ get_dx_patients_remote <- function() {
       by = "contact_id"
     ) |>
     inner_join(
-      # codes_dx_lazy lives in Snowflake – no upload needed
       codes_dx_lazy |>
         select(code, condition, cohort) |>
         rename(diagnostic_code = code),
       by = "diagnostic_code"
     ) |>
     filter(year(index_date) >= 2016) |>
-    window_order(person_id, index_date) |>
     group_by(person_id) |>
+    mutate(n_dx = n()) |>
+    filter(n_dx >= 2L) |>
+    window_order(person_id, index_date) |>
     filter(row_number() == 1) |>
     ungroup() |>
     select(person_id, index_date, condition, cohort)

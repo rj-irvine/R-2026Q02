@@ -99,101 +99,143 @@ rx_all_patients <- dx_patients |>
   mutate(medication = replace_na(medication, "No treatment recorded"))
 
 
-# ---- Step 6: Build Table 3 ------------------------------------------------
+# ---- Step 6: Build Table 3a (all patients) and 3b (pediatric, age <18) -----
 # One row per medication, stratified by cohort.
 # Column % denominator = total patients in that cohort (inc. no treatment).
 
-message("[03] Building Table 3 ...")
+message("[03] Building Table 3a (all patients) ...")
+
+build_treatment_table <- function(rx_data, dx_data) {
+  cohort_totals <- dx_data |>
+    count(cohort_label, name = "cohort_total")
+
+  rx_data |>
+    group_by(cohort_label, medication) |>
+    summarise(n = n(), .groups = "drop") |>
+    left_join(cohort_totals, by = "cohort_label") |>
+    mutate(
+      pct = round(n / cohort_total * 100, 1),
+      display = glue("{format(n, big.mark = ',')} ({pct}%)")
+    ) |>
+    select(cohort_label, medication, display) |>
+    pivot_wider(
+      names_from = cohort_label,
+      values_from = display,
+      values_fill = "0 (0.0%)"
+    ) |>
+    rename(Treatment = medication) |>
+    arrange(Treatment == "No treatment recorded", Treatment)
+}
 
 cohort_totals <- dx_patients |>
   count(cohort_label, name = "cohort_total")
 
-tbl3 <- rx_all_patients |>
-  group_by(cohort_label, medication) |>
-  summarise(n = n(), .groups = "drop") |>
-  left_join(cohort_totals, by = "cohort_label") |>
-  mutate(
-    pct = round(n / cohort_total * 100, 1),
-    display = glue("{format(n, big.mark = ',')} ({pct}%)")
-  ) |>
-  select(cohort_label, medication, display) |>
-  pivot_wider(
-    names_from = cohort_label,
-    values_from = display,
-    values_fill = "0 (0.0%)"
-  ) |>
-  rename(Treatment = medication) |>
-  arrange(Treatment == "No treatment recorded", Treatment)
+tbl3a <- build_treatment_table(rx_all_patients, dx_patients)
+print(tbl3a)
 
-print(tbl3)
+message("[03] Building Table 3b (pediatric: index age <18) ...")
+
+dx_ped    <- dx_patients |> filter(index_age < 18)
+rx_ped    <- dx_ped |>
+  select(person_id, cohort_label, cohort) |>
+  left_join(rx_first |> select(person_id, medication), by = "person_id") |>
+  mutate(medication = replace_na(medication, "No treatment recorded"))
+
+tbl3b <- build_treatment_table(rx_ped, dx_ped)
+print(tbl3b)
 
 
-# ---- Step 7: Figure 3 – First treatment frequency by cohort ---------------
+# ---- Step 7: Figure 3a/3b – First treatment frequency by cohort -----------
 # Horizontal bar chart; "No treatment recorded" excluded from visual.
 
-message("[03] Building Figure 3 ...")
+build_treatment_figure <- function(rx_data, dx_data, title, subtitle) {
+  cohort_totals <- dx_data |> count(cohort_label, name = "cohort_total")
 
-fig3_data <- rx_all_patients |>
-  filter(medication != "No treatment recorded") |>
-  group_by(cohort_label, medication) |>
-  summarise(n = n(), .groups = "drop") |>
-  left_join(cohort_totals, by = "cohort_label") |>
-  mutate(pct = round(n / cohort_total * 100, 1))
+  plot_data <- rx_data |>
+    filter(medication != "No treatment recorded") |>
+    group_by(cohort_label, medication) |>
+    summarise(n = n(), .groups = "drop") |>
+    left_join(cohort_totals, by = "cohort_label") |>
+    mutate(pct = round(n / cohort_total * 100, 1))
 
-med_order <- fig3_data |>
-  group_by(medication) |>
-  summarise(total = sum(n), .groups = "drop") |>
-  arrange(total) |>
-  pull(medication)
+  med_order <- plot_data |>
+    group_by(medication) |>
+    summarise(total = sum(n), .groups = "drop") |>
+    arrange(total) |>
+    pull(medication)
 
-fig3_data <- fig3_data |>
-  mutate(medication = factor(medication, levels = med_order))
+  plot_data <- plot_data |>
+    mutate(medication = factor(medication, levels = med_order))
 
-fig3 <- ggplot(fig3_data, aes(x = n, y = medication, fill = cohort_label)) +
-  geom_col(
-    position = position_dodge(width = 0.8),
-    color = "black",
-    linewidth = 0.25,
-    width = 0.75
-  ) +
-  geom_text(
-    aes(label = glue("{pct}%")),
-    position = position_dodge(width = 0.8),
-    hjust = -0.15,
-    size = 3
-  ) +
-  scale_fill_manual(values = cohort_colors) +
-  scale_x_continuous(
-    labels = label_comma(),
-    expand = expansion(mult = c(0, 0.18))
-  ) +
-  labs(
-    title = "First Dermatological Treatment by Cohort",
-    subtitle = "On or after index diagnosis; excludes patients with no treatment recorded",
-    x = "Number of Patients",
-    y = NULL,
-    fill = NULL
-  ) +
-  theme_minimal(base_size = 12) +
-  theme(
-    legend.position = "bottom",
-    plot.title = element_text(face = "bold"),
-    panel.grid.minor = element_blank(),
-    panel.grid.major.y = element_blank()
-  )
+  ggplot(plot_data, aes(x = n, y = medication, fill = cohort_label)) +
+    geom_col(
+      position = position_dodge(width = 0.8),
+      color = "black",
+      linewidth = 0.25,
+      width = 0.75
+    ) +
+    geom_text(
+      aes(label = glue("{pct}%")),
+      position = position_dodge(width = 0.8),
+      hjust = -0.15,
+      size = 3
+    ) +
+    scale_fill_manual(values = cohort_colors) +
+    scale_x_continuous(
+      labels = label_comma(),
+      expand = expansion(mult = c(0, 0.18))
+    ) +
+    labs(
+      title = title,
+      subtitle = subtitle,
+      x = "Number of Patients",
+      y = NULL,
+      fill = NULL
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(
+      legend.position = "bottom",
+      plot.title = element_text(face = "bold"),
+      panel.grid.minor = element_blank(),
+      panel.grid.major.y = element_blank()
+    )
+}
+
+message("[03] Building Figure 3a (all patients) ...")
+
+fig3a <- build_treatment_figure(
+  rx_all_patients,
+  dx_patients,
+  title    = "First Dermatological Treatment by Cohort",
+  subtitle = "All patients; on or after index diagnosis; excludes patients with no treatment recorded"
+)
 
 ggsave(
-  "output/figures/fig3_first_treatment.png",
-  fig3,
-  width = 9,
-  height = 6,
-  dpi = 300,
-  bg = "white"
+  "output/figures/fig3a_first_treatment.png",
+  fig3a,
+  width = 9, height = 6, dpi = 300, bg = "white"
 )
-message("[03] Saved: output/figures/fig3_first_treatment.png")
+message("[03] Saved: output/figures/fig3a_first_treatment.png")
+
+message("[03] Building Figure 3b (pediatric: index age <18) ...")
+
+fig3b <- build_treatment_figure(
+  rx_ped,
+  dx_ped,
+  title    = "First Dermatological Treatment by Cohort – Pediatric (Index Age <18)",
+  subtitle = "Pediatric patients only; on or after index diagnosis; excludes patients with no treatment recorded"
+)
+
+ggsave(
+  "output/figures/fig3b_first_treatment_ped.png",
+  fig3b,
+  width = 9, height = 6, dpi = 300, bg = "white"
+)
+message("[03] Saved: output/figures/fig3b_first_treatment_ped.png")
 
 
-# ---- Step 8: Save Table 3 -------------------------------------------------
+# ---- Step 8: Save Tables 3a and 3b ----------------------------------------
 
-saveRDS(tbl3, "output/data/tbl3.rds")
-message("[03] Complete. Saved: output/data/tbl3.rds")
+saveRDS(tbl3a, "output/data/tbl3a.rds")
+saveRDS(tbl3b, "output/data/tbl3b.rds")
+message("[03] Complete. Saved: output/data/tbl3a.rds, output/data/tbl3b.rds")

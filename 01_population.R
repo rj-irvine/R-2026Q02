@@ -62,20 +62,33 @@ dx_events <- contact |>
   filter(year(event_date) >= 2016)
 
 
-# ---- Step 3: Select first diagnosis per patient (server-side window fn) ----
+# ---- Step 3: Restrict to patients with ≥2 qualifying diagnoses -------------
+# Count diagnosis events per patient in Snowflake, then keep only those with
+# at least 2 events. This filter runs server-side before any collect().
+
+message("[01] Filtering to patients with ≥2 qualifying diagnoses ...")
+
+dx_qualifying <- dx_events |>
+  group_by(person_id) |>
+  mutate(n_dx = n()) |>
+  ungroup() |>
+  filter(n_dx >= 2L)
+
+
+# ---- Step 4: Select first diagnosis per patient (server-side window fn) ----
 # window_order() sets ORDER BY inside ROW_NUMBER().
 # group_by() sets PARTITION BY. Keeps only the earliest event per patient.
 
 message("[01] Selecting first diagnosis per patient ...")
 
-dx_first <- dx_events |>
+dx_first <- dx_qualifying |>
   window_order(person_id, event_date) |>
   group_by(person_id) |>
   filter(row_number() == 1) |>
   ungroup()
 
 
-# ---- Step 4: Add patient demographics from V_UK_PERSON (server-side) ------
+# ---- Step 5: Add patient demographics from V_UK_PERSON (server-side) ------
 # NOTE: Verify the sex/gender column name in uk-dictionary.xlsx.
 #       Common options: gender_code, sex, patient_gender.
 #       Update the select() and case_when() below if the column name differs.
@@ -106,7 +119,7 @@ dx_first <- dx_first |>
   )
 
 
-# ---- Step 5: Single collect into local R session ---------------------------
+# ---- Step 6: Single collect into local R session ---------------------------
 # This is the only collect() in this program. The entire derivation above
 # ran as a single composed SQL statement in Snowflake.
 
@@ -132,37 +145,45 @@ message(glue(
 ))
 
 
-# ---- Step 6: Build Table 1 – Patient Funnel --------------------------------
+# ---- Step 7: Build Table 1 – Patient Funnel --------------------------------
 # Rows:
 #   1   Total observable patients in the UK database
 #   2   Patients with ≥1 PSO or AD diagnosis (index year ≥ 2016)
-#   2a  Cohort 1: Psoriasis
-#   2b  Cohort 2: Atopic Dermatitis
+#   3   Patients with ≥2 PSO or AD diagnoses (study population)
+#   3a  Cohort 1: Psoriasis
+#   3b  Cohort 2: Atopic Dermatitis
 
 message("[01] Building Table 1 ...")
 
-n_dx <- nrow(dx_patients)
+# Count ≥1 dx patients (pre-filter) directly from Snowflake
+n_dx_any <- dx_events |>
+  summarise(n = n_distinct(person_id)) |>
+  collect() |>
+  pull(n)
+
+n_dx  <- nrow(dx_patients)
 n_pso <- sum(dx_patients$cohort == 1L, na.rm = TRUE)
-n_ad <- sum(dx_patients$cohort == 2L, na.rm = TRUE)
+n_ad  <- sum(dx_patients$cohort == 2L, na.rm = TRUE)
 
 tbl1 <- tribble(
-  ~row , ~description                                                                            , ~n      ,
-  "1"  , "Total observable patients in UK database"                                              , n_total ,
-  "2"  , "Patients with ≥1 recorded Psoriasis or Atopic Dermatitis diagnosis (index year ≥2016)" , n_dx    ,
-  "2a" , "  Cohort 1: Psoriasis (index diagnosis = Psoriasis)"                                   , n_pso   ,
-  "2b" , "  Cohort 2: Atopic Dermatitis (index diagnosis = Atopic Dermatitis)"                   , n_ad
+  ~row , ~description                                                                             , ~n       ,
+  "1"  , "Total observable patients in UK database"                                               , n_total  ,
+  "2"  , "Patients with ≥1 recorded Psoriasis or Atopic Dermatitis diagnosis (index year ≥2016)"  , n_dx_any ,
+  "3"  , "Patients with ≥2 recorded Psoriasis or Atopic Dermatitis diagnoses (study population)"  , n_dx     ,
+  "3a" , "  Cohort 1: Psoriasis (index diagnosis = Psoriasis)"                                    , n_pso    ,
+  "3b" , "  Cohort 2: Atopic Dermatitis (index diagnosis = Atopic Dermatitis)"                    , n_ad
 ) |>
   mutate(
-    pct_of_total = ifelse(row == "1", NA_real_, round(n / n_total * 100, 1)),
+    pct_of_total  = ifelse(row == "1", NA_real_, round(n / n_total * 100, 1)),
     pct_of_dx_pop = case_when(
-      row %in% c("1", "2") ~ NA_real_,
+      row %in% c("1", "2", "3") ~ NA_real_,
       TRUE ~ round(n / n_dx * 100, 1)
     ),
     n_display = format(n, big.mark = ","),
     display = case_when(
-      row == "1" ~ n_display,
-      row == "2" ~ glue("{n_display} ({pct_of_total}% of total)"),
-      TRUE ~ glue("{n_display} ({pct_of_dx_pop}% of diagnosed)")
+      row == "1"  ~ n_display,
+      row %in% c("2", "3") ~ glue("{n_display} ({pct_of_total}% of total)"),
+      TRUE ~ glue("{n_display} ({pct_of_dx_pop}% of study population)")
     )
   )
 
